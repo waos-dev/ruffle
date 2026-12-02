@@ -70,10 +70,10 @@ A movie named as an argument is a path among the app's own files, not this compu
 
 ## Releasing
 
-1. Set the version, Ruffle's own in the root `Cargo.toml`'s `[workspace.package]`, which `ruffle_desktop` takes, and commit it on `desktop-on-waos`.
+1. Set the version, Ruffle's own in the root `Cargo.toml`'s `[workspace.package]`, which `ruffle_desktop` takes, and commit it on `waos`.
 2. Push a tag `waos-v<that version>`, e.g. `git tag waos-v0.8.0 && git push origin waos-v0.8.0`.
 
-`.github/workflows/waos-release.yml` checks the tag against the version, builds and packages the program on Linux with the features above, signed with the WaOS project's key (the repository's secret `WAOS_SIGNING_KEY`), and attaches the `.wapk` and its `index.json` to the tag's GitHub release, marked latest. WaOS reads a repository's latest release, so `github.com/waos-dev/ruffle` added as a source in WaOS installs and updates Ruffle; the official source, `waos-dev/apps`, lists it from there. A failed release is run again from its run's page (Re-run jobs). The workflow can also be run by hand for a tag that exists, but GitHub offers that only for a workflow on the default branch, `master`, which this file is not on. Upstream's workflows start on `master`, on a schedule or by hand, never on a tag, so a `waos-v` tag starts this one alone.
+`.github/workflows/waos-release.yml` checks the tag against the version, builds and packages the program on Linux with the features above, signed with the WaOS project's key (the repository's secret `WAOS_SIGNING_KEY`), and attaches the `.wapk`, its icon and its `index.json` to the tag's GitHub release, marked latest. WaOS reads a repository's latest release, so `github.com/waos-dev/ruffle` added as a source in WaOS installs and updates Ruffle; the official source, `waos-dev/apps`, lists it from there. A failed release is run again from its run's page (Re-run jobs). The workflow can also be run by hand for a tag that exists, but GitHub offers that only for a workflow on the default branch, `master`, which this file is not on. Upstream's workflows start on `master`, on a schedule or by hand, never on a tag, so a `waos-v` tag starts this one alone.
 
 ## Keeping up with upstream Ruffle
 
