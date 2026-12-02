@@ -64,7 +64,7 @@ impl H264Stream {
     pub(super) fn start(device: &wgpu::Device) -> Self {
         let (asked, work) = async_channel::unbounded();
         let newest = Newest::default();
-        wasdk::spawn(hand_over(work, Rc::clone(&newest), device.clone()));
+        crate::task::spawn(hand_over(work, Rc::clone(&newest), device.clone()));
         H264Stream {
             length_size: None,
             asked,
@@ -235,7 +235,7 @@ async fn opened(
     };
     let decoder = decoders.open(setup_of(record), options).await?;
     let (frames, ended) = decoder.frames();
-    wasdk::spawn(read(frames, ended, Rc::clone(newest)));
+    crate::task::spawn(read(frames, ended, Rc::clone(newest)));
     Ok(decoder)
 }
 
