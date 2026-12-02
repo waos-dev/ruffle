@@ -1,6 +1,6 @@
 # WaOS port: a release of Ruffle for WaOS is one tag, `waos-v<version>`, the version of the
 # `ruffle_desktop` package: the program packaged by `waos package`, signed with the WaOS project's
-# key, and attached with the `index.json` that lists it to the tag's GitHub release, so
+# key, and attached with its icon and the `index.json` that lists both to the tag's GitHub release, so
 # github.com/waos-dev/ruffle is a WaOS package source (WaOS reads a repository's latest release).
 # Run by hand, it releases a tag that exists again; GitHub offers that only while this file is on
 # the default branch, so a failed release is otherwise re-run from its run's page.
@@ -76,4 +76,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --latest --title "Ruffle for WaOS $VERSION" --notes "Ruffle for WaOS $VERSION, \`dev.waos.ruffle\`. Add \`github.com/waos-dev/ruffle\` as a source in WaOS to install it."
-          gh release upload "$TAG" "target/waos/dev.waos.ruffle-$VERSION.wapk" target/waos/index.json --clobber
+          gh release upload "$TAG" "target/waos/dev.waos.ruffle-$VERSION.wapk" "target/waos/dev.waos.ruffle-$VERSION.png" target/waos/index.json --clobber
