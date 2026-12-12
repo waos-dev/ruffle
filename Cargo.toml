@@ -214,19 +214,21 @@ panic = "unwind"
 
 # WaOS: the libraries the desktop program is written against, each with WaOS's backend.
 [patch.crates-io]
-winit = { git = "https://github.com/waos-dev/winit", branch = "waos" }
-egui = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-emath = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-ecolor = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-epaint = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-epaint_default_fonts = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-egui-winit = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-egui-wgpu = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-egui_extras = { git = "https://github.com/waos-dev/egui", branch = "waos" }
-arboard = { git = "https://github.com/waos-dev/arboard", branch = "waos" }
-rfd = { git = "https://github.com/waos-dev/rfd", branch = "waos" }
-webbrowser = { git = "https://github.com/waos-dev/webbrowser-rs", branch = "waos" }
-dirs = { git = "https://github.com/waos-dev/dirs-rs", branch = "waos" }
-sys-locale = { git = "https://github.com/waos-dev/sys-locale", branch = "waos" }
-fontdb = { git = "https://github.com/waos-dev/fontdb", branch = "waos" }
-reqwest = { git = "https://github.com/waos-dev/reqwest", branch = "waos" }
+wasdk = { path = "../../waos4/sdk/wasdk" }
+wasdk-wgpu = { path = "../../waos4/sdk/wasdk-wgpu" }
+winit = { path = "../forks/winit" }
+egui = { path = "../forks/egui/crates/egui" }
+emath = { path = "../forks/egui/crates/emath" }
+ecolor = { path = "../forks/egui/crates/ecolor" }
+epaint = { path = "../forks/egui/crates/epaint" }
+epaint_default_fonts = { path = "../forks/egui/crates/epaint_default_fonts" }
+egui-winit = { path = "../forks/egui/crates/egui-winit" }
+egui-wgpu = { path = "../forks/egui/crates/egui-wgpu" }
+egui_extras = { path = "../forks/egui/crates/egui_extras" }
+arboard = { path = "../forks/arboard" }
+rfd = { path = "../forks/rfd" }
+webbrowser = { path = "../forks/webbrowser-rs" }
+dirs = { path = "../forks/dirs-rs" }
+sys-locale = { path = "../forks/sys-locale" }
+fontdb = { path = "../forks/fontdb" }
+reqwest = { path = "../forks/reqwest" }
