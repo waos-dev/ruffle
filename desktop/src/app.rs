@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize, Size};
-use winit::event::{ElementState, Ime, KeyEvent, Modifiers, StartCause, WindowEvent};
+use winit::event::{ElementState, Ime, KeyEvent, Modifiers, StartCause, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Fullscreen, Icon, WindowAttributes, WindowId};
@@ -32,6 +32,8 @@ struct MainWindow {
     /// (and on X11 only without a compositor). Always false elsewhere.
     occluded: bool,
     mouse_pos: PhysicalPosition<f64>,
+    /// Primary touch finger currently interacting with the movie stage (maps touch to Flash mouse).
+    active_touch: Option<u64>,
 
     /// Whether `mouse_pos` changed since the last `MouseMove` sent to the player.
     /// Moves are coalesced, so that a movie with slow mouse handlers sees only
@@ -67,11 +69,21 @@ impl MainWindow {
         }
 
         if self.gui.handle_event(&event) {
+            // Release any tracked touch even when egui consumes its Ended/Cancelled event:
+            // on touchscreens `egui_wants_pointer_input()` is false on `Started` (after
+            // `PointerGone`) and flips true by `Ended`, so skipping cleanup here leaks
+            // `active_touch` permanently on iOS where each `UITouch` gets a fresh ID.
+            if let WindowEvent::Touch(touch) = &event
+                && matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled)
+                && self.active_touch == Some(touch.id)
+            {
+                self.release_active_touch(touch.location);
+            }
             // Event consumed by GUI.
             return;
         }
         match event {
-            WindowEvent::CloseRequested => {
+            WindowEvent::CloseRequested | WindowEvent::Destroyed => {
                 event_loop.exit();
             }
             WindowEvent::Resized(size) => {
@@ -86,7 +98,7 @@ impl MainWindow {
                     let viewport_scale_factor = self.gui.window().scale_factor();
                     player.set_viewport_dimensions(ViewportDimensions {
                         width: size.width,
-                        height: size.height.saturating_sub(self.gui.height_offset() as u32),
+                        height: self.gui.movie_viewport_height(size.height),
                         scale_factor: viewport_scale_factor,
                     });
                 }
@@ -135,6 +147,9 @@ impl MainWindow {
                 self.handle_player_event(PlayerEvent::FocusGained);
             }
             WindowEvent::Focused(false) => {
+                if self.active_touch.is_some() {
+                    self.release_active_touch(self.mouse_pos);
+                }
                 self.handle_player_event(PlayerEvent::FocusLost);
             }
             WindowEvent::MouseInput { button, state, .. } => {
@@ -249,6 +264,43 @@ impl MainWindow {
                     }
                 };
             }
+            WindowEvent::Touch(touch) => {
+                if self.gui.is_context_menu_visible() {
+                    return;
+                }
+                use ruffle_core::events::MouseButton as RuffleMouseButton;
+                match touch.phase {
+                    TouchPhase::Started => {
+                        if self.active_touch.is_none() {
+                            self.active_touch = Some(touch.id);
+                            self.mouse_pos = touch.location;
+                            self.mouse_move_pending = false;
+                            let (x, y) = self.gui.window_to_movie_position(touch.location);
+                            if let Some(mut player) = self.player.get() {
+                                player.set_mouse_in_stage(true);
+                            }
+                            self.handle_player_event(PlayerEvent::MouseMove { x, y });
+                            self.handle_player_event(PlayerEvent::MouseDown {
+                                x,
+                                y,
+                                button: RuffleMouseButton::Left,
+                                index: None,
+                            });
+                        }
+                    }
+                    TouchPhase::Moved => {
+                        if self.active_touch == Some(touch.id) {
+                            self.mouse_pos = touch.location;
+                            self.mouse_move_pending = true;
+                        }
+                    }
+                    TouchPhase::Ended | TouchPhase::Cancelled => {
+                        if self.active_touch == Some(touch.id) {
+                            self.release_active_touch(touch.location);
+                        }
+                    }
+                }
+            }
             WindowEvent::Ime(ime) => match ime {
                 Ime::Enabled => {}
                 Ime::Preedit(text, cursor) => {
@@ -353,7 +405,7 @@ impl MainWindow {
         if let Some(mut player) = self.player.get() {
             player.set_viewport_dimensions(ViewportDimensions {
                 width: viewport_size.width,
-                height: viewport_size.height - (height_offset * viewport_scale_factor) as u32,
+                height: self.gui.movie_viewport_height(viewport_size.height),
                 scale_factor: viewport_scale_factor,
             });
         }
@@ -407,6 +459,18 @@ impl MainWindow {
         // Handling an event may have made the movie need rendering (on demand).
         self.render_movie_if_needed();
         handled
+    }
+
+    fn release_active_touch(&mut self, location: PhysicalPosition<f64>) {
+        self.active_touch = None;
+        self.mouse_pos = location;
+        self.mouse_move_pending = false;
+        let (x, y) = self.gui.window_to_movie_position(location);
+        self.handle_player_event(PlayerEvent::MouseUp {
+            x,
+            y,
+            button: ruffle_core::events::MouseButton::Left,
+        });
     }
 
     fn flush_mouse_move(&mut self) {
@@ -609,6 +673,7 @@ impl ApplicationHandler<RuffleEvent> for App {
                 minimized: false,
                 occluded: false,
                 mouse_pos: PhysicalPosition::new(0.0, 0.0),
+                active_touch: None,
                 mouse_move_pending: false,
                 modifiers: Modifiers::default(),
                 time: Instant::now(),
@@ -754,7 +819,14 @@ impl ApplicationHandler<RuffleEvent> for App {
             // timestamp in the past! Take that into consideration when changing this code.
             // With no movie there is no next frame: left at the last movie's time, long
             // past, the loop would never wait again.
-            event_loop.set_control_flow(match main_window.next_frame_time {
+            let next_wake = match (
+                main_window.next_frame_time,
+                main_window.gui.next_repaint_time(),
+            ) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+            event_loop.set_control_flow(match next_wake {
                 Some(next_frame_time) => ControlFlow::WaitUntil(next_frame_time),
                 None => ControlFlow::Wait,
             });

@@ -13,6 +13,7 @@ use fontdb::{Database, Family, Query, Source};
 use ruffle_core::events::{ImeCursorArea, ImePurpose};
 use ruffle_core::{Player, PlayerEvent};
 use ruffle_frontend_utils::content::ContentDescriptor;
+use ruffle_render::backend::ViewportDimensions;
 #[cfg(not(target_os = "wasi"))]
 use ruffle_render_wgpu::backend::create_wgpu_instance;
 use ruffle_render_wgpu::backend::{WgpuRenderBackend, request_adapter_and_device};
@@ -45,6 +46,10 @@ pub struct GuiController {
     // Note that `window.get_inner_size` can change at any point on x11, even between two lines of code.
     // Use this instead.
     size: PhysicalSize<u32>,
+    /// Top safe area inset in logical points (e.g. mobile status bar / notch).
+    safe_area_top: f64,
+    /// Bottom safe area inset in logical points (e.g. mobile gesture bar / keyboard).
+    safe_area_bottom: f64,
     /// If this is set, we should not render the main menu.
     no_gui: bool,
     theme_controller: ThemeController,
@@ -116,6 +121,14 @@ impl GuiController {
         // screen descriptor) assumes egui's pixels_per_point equals the window
         // scale factor, so egui's own UI zoom would break the layout.
         egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        let repaint_window = Arc::downgrade(&window);
+        egui_ctx.set_request_repaint_callback(move |info| {
+            if info.delay.is_zero()
+                && let Some(window) = repaint_window.upgrade()
+            {
+                window.request_redraw();
+            }
+        });
 
         let theme_controller = crate::task::block_on(ThemeController::new(
             window.clone(),
@@ -139,12 +152,17 @@ impl GuiController {
                 reason = "WaOS port: the renderer shares these through `Arc` on every target; on WaOS's one thread, where wgpu's types are neither `Send` nor `Sync`, nothing crosses threads"
             )
         )]
+        let initial_top_offset = if window.fullscreen().is_none() && !no_gui {
+            MENU_HEIGHT as f64 * window.scale_factor()
+        } else {
+            0.0
+        };
         let movie_view_renderer = Arc::new(MovieViewRenderer::new(
             &descriptors.device,
             surface_format,
-            window.fullscreen().is_none() && !no_gui,
+            initial_top_offset,
+            0.0,
             size.height,
-            window.scale_factor(),
         ));
         let egui_renderer = egui_wgpu::Renderer::new(
             &descriptors.device,
@@ -194,6 +212,8 @@ impl GuiController {
             surface_format,
             movie_view_renderer,
             size,
+            safe_area_top: 0.0,
+            safe_area_bottom: 0.0,
             no_gui,
             theme_controller,
             #[cfg(feature = "tracy_images")]
@@ -241,9 +261,9 @@ impl GuiController {
         );
         self.movie_view_renderer.update_resolution(
             &self.descriptors,
-            self.window.fullscreen().is_none() && !self.no_gui,
+            self.height_offset(),
+            self.bottom_offset(),
             self.size.height,
-            self.window.scale_factor(),
         );
     }
 
@@ -311,11 +331,20 @@ impl GuiController {
     }
 
     pub fn height_offset(&self) -> f64 {
-        if self.window.fullscreen().is_some() || self.no_gui {
+        let menu_height = if self.window.fullscreen().is_some() || self.no_gui {
             0.0
         } else {
-            MENU_HEIGHT as f64 * self.window.scale_factor()
-        }
+            MENU_HEIGHT as f64
+        };
+        (self.safe_area_top + menu_height) * self.window.scale_factor()
+    }
+
+    pub fn bottom_offset(&self) -> f64 {
+        self.safe_area_bottom * self.window.scale_factor()
+    }
+
+    pub fn movie_viewport_height(&self, total_height: u32) -> u32 {
+        total_height.saturating_sub((self.height_offset() + self.bottom_offset()) as u32)
     }
 
     pub fn window_to_movie_position(&self, position: PhysicalPosition<f64>) -> (f64, f64) {
@@ -383,20 +412,41 @@ impl GuiController {
         }
 
         let raw_input = self.egui_winit.take_egui_input(&self.window);
+        if let Some(insets) = raw_input.safe_area_insets {
+            let next_safe_top = f64::from(insets.0.top);
+            let next_safe_bottom = f64::from(insets.0.bottom);
+            if (next_safe_top - self.safe_area_top).abs() > f64::EPSILON
+                || (next_safe_bottom - self.safe_area_bottom).abs() > f64::EPSILON
+            {
+                self.safe_area_top = next_safe_top;
+                self.safe_area_bottom = next_safe_bottom;
+                self.movie_view_renderer.update_resolution(
+                    &self.descriptors,
+                    self.height_offset(),
+                    self.bottom_offset(),
+                    self.size.height,
+                );
+                if let Some(player) = player.as_deref_mut() {
+                    player.set_viewport_dimensions(ViewportDimensions {
+                        width: self.size.width,
+                        height: self.movie_viewport_height(self.size.height),
+                        scale_factor: self.window.scale_factor(),
+                    });
+                }
+            }
+        }
         let show_menu = self.window.fullscreen().is_none() && !self.no_gui;
+        let menu_height_offset = self.height_offset();
         let mut full_output = self.egui_winit.egui_ctx().run_ui(raw_input, |ui| {
             self.gui.update(
                 self.egui_winit.egui_ctx(),
                 ui,
                 show_menu,
                 player.as_deref_mut(),
-                if show_menu {
-                    MENU_HEIGHT as f64 * self.window.scale_factor()
-                } else {
-                    0.0
-                },
+                menu_height_offset,
             );
         });
+        self.last_update = Instant::now();
         self.repaint_after = full_output
             .viewport_output
             .get(&ViewportId::ROOT)
@@ -540,6 +590,14 @@ impl GuiController {
 
     pub fn needs_render(&self) -> bool {
         Instant::now().duration_since(self.last_update) >= self.repaint_after
+    }
+
+    pub fn next_repaint_time(&self) -> Option<Instant> {
+        if self.repaint_after.is_zero() || self.repaint_after == Duration::MAX {
+            None
+        } else {
+            self.last_update.checked_add(self.repaint_after)
+        }
     }
 
     pub fn show_open_dialog(&mut self) {
