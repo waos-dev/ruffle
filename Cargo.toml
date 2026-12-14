@@ -214,21 +214,21 @@ panic = "unwind"
 
 # WaOS: the libraries the desktop program is written against, each with WaOS's backend.
 [patch.crates-io]
-wasdk = { path = "../waos/sdk/wasdk" }
-wasdk-wgpu = { path = "../waos/sdk/wasdk-wgpu" }
-winit = { path = "../winit" }
-egui = { path = "../egui/crates/egui" }
-emath = { path = "../egui/crates/emath" }
-ecolor = { path = "../egui/crates/ecolor" }
-epaint = { path = "../egui/crates/epaint" }
-epaint_default_fonts = { path = "../egui/crates/epaint_default_fonts" }
-egui-winit = { path = "../egui/crates/egui-winit" }
-egui-wgpu = { path = "../egui/crates/egui-wgpu" }
-egui_extras = { path = "../egui/crates/egui_extras" }
-arboard = { path = "../arboard" }
-rfd = { path = "../rfd" }
-webbrowser = { path = "../webbrowser-rs" }
-dirs = { path = "../dirs-rs" }
-sys-locale = { path = "../sys-locale" }
-fontdb = { path = "../fontdb" }
-reqwest = { path = "../reqwest" }
+wasdk = { git = "https://github.com/waos-dev/waos", rev = "776647e824f286b7f7fb3680abac82260f6946fc" }
+wasdk-wgpu = { git = "https://github.com/waos-dev/waos", rev = "776647e824f286b7f7fb3680abac82260f6946fc" }
+winit = { git = "https://github.com/waos-dev/winit", rev = "8cf4ba7d687412b9472ae58a30c834c5fbeead7c" }
+egui = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+emath = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+ecolor = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+epaint = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+epaint_default_fonts = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+egui-winit = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+egui-wgpu = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+egui_extras = { git = "https://github.com/waos-dev/egui", rev = "5221392d0a10f5e6c534238337892107f0205796" }
+arboard = { git = "https://github.com/waos-dev/arboard", rev = "0d9ff9cd8f69a13e6b48ecd273e1279913e18d25" }
+rfd = { git = "https://github.com/waos-dev/rfd", rev = "29a480250345682e35b1b18825ea2ed8d885a36a" }
+webbrowser = { git = "https://github.com/waos-dev/webbrowser-rs", rev = "f0dff993347c2d9e98eb2d8e4ef2cce4daa75f3d" }
+dirs = { git = "https://github.com/waos-dev/dirs-rs", rev = "ba8498808d116586fc6b692883857df066f1d9a7" }
+sys-locale = { git = "https://github.com/waos-dev/sys-locale", rev = "9f493eec58f0190a565e1c842828a144482702e0" }
+fontdb = { git = "https://github.com/waos-dev/fontdb", rev = "90107a32b019b07492d4ce7657026adf61a053a9" }
+reqwest = { git = "https://github.com/waos-dev/reqwest", rev = "1d50e9160c0b3bb577418f03076f822e18531192" }

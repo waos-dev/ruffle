@@ -1,0 +1,35 @@
+name: WaOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.8.5; creates tag waos-v<version>)'
+        required: true
+        type: string
+      skip_release:
+        description: 'Build, pack, and link-verify only without publishing a release'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: waos-release-ruffle
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: waos-dev/.github/.github/workflows/publish-wapk.yml@main
+    with:
+      version: ${{ inputs.version }}
+      skip_release: ${{ inputs.skip_release }}
+      build_command: cargo build -p ruffle_desktop --release --target wasm32-wasip3 --no-default-features --features software_video,lzma
+      wasm_path: target/wasm32-wasip3/release/ruffle_desktop.wasm
+      bin_name: ruffle.wasm
+      manifest_path: waos/manifest.toml
+      icon_path: waos/icon.png
+      rust_cache_shared_key: waos-ruffle
+      title_prefix: Ruffle for WaOS4

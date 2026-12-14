@@ -1,0 +1,13 @@
+id = "waos.app/ruffle"
+name = "Ruffle"
+version = "0.8.4"
+description = "Desktop Flash Player emulator powered by WebGPU, Web Audio, and WASI HTTP."
+homepage = "https://ruffle.rs"
+repository = "https://github.com/waos-dev/ruffle"
+license = "MIT OR Apache-2.0"
+icon = "assets/icon.png"
+default = "main"
+
+[components.main]
+entry = "bin/ruffle.wasm"
+presentation = "window"
